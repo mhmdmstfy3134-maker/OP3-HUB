@@ -1,0 +1,504 @@
+local Players = game:GetService("Players")
+local LP = Players.LocalPlayer
+
+local SCRIPT_ICON = "rbxassetid://930376260867183"
+local SCRIPT_BG   = "rbxassetid://115885444902477"
+
+local function BuildFullOp3Hub()
+	local Lighting = game:GetService("Lighting")
+	local RunService = game:GetService("RunService")
+	local Workspace = game:GetService("Workspace")
+	local StatsService = game:GetService("Stats")
+	local UserInputService = game:GetService("UserInputService")
+	local VirtualInputManager = game:GetService("VirtualInputManager")
+	local Camera = Workspace.CurrentCamera
+	local PlayerGui = LP:FindFirstChildOfClass("PlayerGui") or LP:WaitForChild("PlayerGui", 10)
+	if not PlayerGui then return end
+
+	local oldGui = PlayerGui:FindFirstChild("Op3RebuildGui")
+	if oldGui then pcall(function() oldGui:Destroy() end) end
+
+	local ScreenGui = Instance.new("ScreenGui")
+	ScreenGui.Name = "Op3RebuildGui"
+	ScreenGui.ResetOnSpawn = false
+	ScreenGui.DisplayOrder = 1000
+	ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	pcall(function() ScreenGui.IgnoreGuiInset = true end)
+	ScreenGui.Parent = PlayerGui
+
+	local ScreenStage = Instance.new("Frame")
+	ScreenStage.Name = "Op3ScreenStage"
+	ScreenStage.Size = UDim2.new(1, 0, 1, 0)
+	ScreenStage.Position = UDim2.new(0.5, 0, 0.5, 0)
+	ScreenStage.AnchorPoint = Vector2.new(0.5, 0.5)
+	ScreenStage.BackgroundTransparency = 1
+	ScreenStage.BorderSizePixel = 0
+	ScreenStage.ZIndex = 5
+	ScreenStage.Parent = ScreenGui
+
+	-- عدّاد البنق والفريمات (FPS & Ping)
+	local StatsHudBadge = Instance.new("TextLabel")
+	StatsHudBadge.Name = "Op3StatsHud"
+	StatsHudBadge.Size = UDim2.new(0, 152, 0, 28)
+	StatsHudBadge.Position = UDim2.new(0.5, -76, 0, 8)
+	StatsHudBadge.BackgroundColor3 = Color3.fromRGB(16, 14, 24)
+	StatsHudBadge.BackgroundTransparency = 0.22
+	StatsHudBadge.Text = "FPS: 60 | Ping: 0ms"
+	StatsHudBadge.TextColor3 = Color3.fromRGB(130, 245, 165)
+	StatsHudBadge.Font = Enum.Font.GothamBlack
+	StatsHudBadge.TextSize = 11
+	StatsHudBadge.Visible = false
+	StatsHudBadge.ZIndex = 50
+	StatsHudBadge.Parent = ScreenGui
+	Instance.new("UICorner", StatsHudBadge).CornerRadius = UDim.new(0, 8)
+
+	local statsStroke = Instance.new("UIStroke")
+	statsStroke.Color = Color3.fromRGB(225, 32, 62)
+	statsStroke.Thickness = 1.2
+	statsStroke.Parent = StatsHudBadge
+
+	local fpsFramesCount, fpsLastTick, currentFpsValue = 0, os.clock(), 60
+	RunService.RenderStepped:Connect(function()
+		fpsFramesCount += 1
+		local now = os.clock()
+		if (now - fpsLastTick) >= 0.4 then
+			currentFpsValue = math.max(1, math.floor((fpsFramesCount / (now - fpsLastTick)) + 0.5))
+			fpsFramesCount, fpsLastTick = 0, now
+			if StatsHudBadge.Visible then
+				local pingMs = 0
+				pcall(function()
+					local netItem = StatsService.Network.ServerStatsItem:FindFirstChild("Data Ping")
+					if netItem then pingMs = math.floor(tonumber(netItem:GetValue()) or 0) end
+				end)
+				StatsHudBadge.Text = "FPS: " .. tostring(currentFpsValue) .. " | Ping: " .. tostring(pingMs) .. "ms"
+			end
+		end
+	end)
+
+	local HubSettings = { BgTransparency = 0.12, ScrimTransparency = 0.48, CompactMode = false }
+
+	local function ApplyCorner(obj, radius)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, radius or 9)
+		c.Parent = obj
+		return c
+	end
+
+	local function ApplyStroke(obj, color, thickness)
+		local s = Instance.new("UIStroke")
+		s.Color = color or Color3.fromRGB(225, 32, 62)
+		s.Thickness = thickness or 1.4
+		s.Parent = obj
+		return s
+	end
+
+	-- 1. زر عائم لإظهار / إخفاء الواجهة
+	local ToggleFloatBtn = Instance.new("ImageButton")
+	ToggleFloatBtn.Name = "Op3ToggleFloat"
+	ToggleFloatBtn.Size = UDim2.new(0, 76, 0, 46)
+	ToggleFloatBtn.Position = UDim2.new(0.02, 0, 0.22, 0)
+	ToggleFloatBtn.BackgroundColor3 = Color3.fromRGB(20, 16, 30)
+	ToggleFloatBtn.Image = SCRIPT_ICON
+	ToggleFloatBtn.ImageTransparency = 0
+	ToggleFloatBtn.ScaleType = Enum.ScaleType.Crop
+	ToggleFloatBtn.Visible = false
+	ToggleFloatBtn.Active = true
+	ToggleFloatBtn.Draggable = true
+	ToggleFloatBtn.ZIndex = 40
+	ToggleFloatBtn.Parent = ScreenStage
+	ApplyCorner(ToggleFloatBtn, 10)
+	ApplyStroke(ToggleFloatBtn, Color3.fromRGB(225, 32, 62), 2)
+
+	local FloatBadge = Instance.new("TextLabel")
+	FloatBadge.Size = UDim2.new(1, 0, 1, 0)
+	FloatBadge.BackgroundTransparency = 1
+	FloatBadge.Text = "OP3"
+	FloatBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
+	FloatBadge.Font = Enum.Font.GothamBlack
+	FloatBadge.TextSize = 15
+	FloatBadge.ZIndex = 41
+	FloatBadge.Parent = ToggleFloatBtn
+	ApplyStroke(FloatBadge, Color3.fromRGB(10, 10, 16), 1.6)
+
+	-- 2. الواجهة الرئيسية
+	local MainWindow = Instance.new("Frame")
+	MainWindow.Name = "Op3MainWindow"
+	MainWindow.Size = UDim2.new(0, 580, 0, 385)
+	MainWindow.Position = UDim2.new(0.5, 0, 0.5, 0)
+	MainWindow.AnchorPoint = Vector2.new(0.5, 0.5)
+	MainWindow.BackgroundColor3 = Color3.fromRGB(15, 14, 22)
+	MainWindow.BorderSizePixel = 0
+	MainWindow.ClipsDescendants = true
+	MainWindow.Visible = true
+	MainWindow.Active = true
+	MainWindow.Draggable = true
+	MainWindow.ZIndex = 10
+	MainWindow.Parent = ScreenStage
+	ApplyCorner(MainWindow, 14)
+	ApplyStroke(MainWindow, Color3.fromRGB(225, 32, 62), 2)
+
+	local BgLayer = Instance.new("ImageLabel")
+	BgLayer.Name = "Op3BgLayer"
+	BgLayer.Size = UDim2.new(1, 0, 1, 0)
+	BgLayer.Position = UDim2.new(0, 0, 0, 0)
+	BgLayer.BackgroundTransparency = 1
+	BgLayer.Image = SCRIPT_BG
+	BgLayer.ImageTransparency = HubSettings.BgTransparency
+	BgLayer.ScaleType = Enum.ScaleType.Crop
+	BgLayer.ZIndex = 11
+	BgLayer.Parent = MainWindow
+
+	local ScrimLayer = Instance.new("Frame")
+	ScrimLayer.Name = "Op3ScrimLayer"
+	ScrimLayer.Size = UDim2.new(1, 0, 1, 0)
+	ScrimLayer.Position = UDim2.new(0, 0, 0, 0)
+	ScrimLayer.BackgroundColor3 = Color3.fromRGB(12, 11, 18)
+	ScrimLayer.BackgroundTransparency = HubSettings.ScrimTransparency
+	ScrimLayer.BorderSizePixel = 0
+	ScrimLayer.ZIndex = 12
+	ScrimLayer.Parent = MainWindow
+
+	local TopBar = Instance.new("Frame")
+	TopBar.Size = UDim2.new(1, 0, 0, 44)
+	TopBar.Position = UDim2.new(0, 0, 0, 0)
+	TopBar.BackgroundColor3 = Color3.fromRGB(20, 17, 30)
+	TopBar.BackgroundTransparency = 0.25
+	TopBar.BorderSizePixel = 0
+	TopBar.ZIndex = 14
+	TopBar.Parent = MainWindow
+
+	local ScriptThumb = Instance.new("ImageLabel")
+	ScriptThumb.Size = UDim2.new(0, 34, 0, 34)
+	ScriptThumb.Position = UDim2.new(0, 10, 0, 5)
+	ScriptThumb.BackgroundColor3 = Color3.fromRGB(30, 22, 44)
+	ScriptThumb.Image = SCRIPT_ICON
+	ScriptThumb.ImageTransparency = 0
+	ScriptThumb.ScaleType = Enum.ScaleType.Crop
+	ScriptThumb.ZIndex = 15
+	ScriptThumb.Parent = TopBar
+	ApplyCorner(ScriptThumb, 8)
+	ApplyStroke(ScriptThumb, Color3.fromRGB(225, 32, 62), 1.4)
+
+	local WindowTitle = Instance.new("TextLabel")
+	WindowTitle.Size = UDim2.new(1, -120, 1, 0)
+	WindowTitle.Position = UDim2.new(0, 52, 0, 0)
+	WindowTitle.BackgroundTransparency = 1
+	WindowTitle.Text = "OP3 | HUB"
+	WindowTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+	WindowTitle.Font = Enum.Font.GothamBlack
+	WindowTitle.TextSize = 17
+	WindowTitle.TextXAlignment = Enum.TextXAlignment.Left
+	WindowTitle.ZIndex = 15
+	WindowTitle.Parent = TopBar
+
+	local function SetWindowVisible(visible)
+		MainWindow.Visible = visible
+		ToggleFloatBtn.Visible = not visible
+	end
+
+	local CloseWindowBtn = Instance.new("TextButton")
+	CloseWindowBtn.Size = UDim2.new(0, 34, 0, 30)
+	CloseWindowBtn.Position = UDim2.new(1, -44, 0, 7)
+	CloseWindowBtn.BackgroundColor3 = Color3.fromRGB(185, 24, 50)
+	CloseWindowBtn.Text = "X"
+	CloseWindowBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	CloseWindowBtn.Font = Enum.Font.GothamBold
+	CloseWindowBtn.TextSize = 14
+	CloseWindowBtn.ZIndex = 16
+	CloseWindowBtn.Parent = TopBar
+	ApplyCorner(CloseWindowBtn, 8)
+	CloseWindowBtn.MouseButton1Click:Connect(function() SetWindowVisible(false) end)
+	ToggleFloatBtn.MouseButton1Click:Connect(function() SetWindowVisible(true) end)
+
+	local LeftSidebar = Instance.new("ScrollingFrame")
+	LeftSidebar.Name = "Op3LeftSidebar"
+	LeftSidebar.Size = UDim2.new(0, 148, 1, -52)
+	LeftSidebar.Position = UDim2.new(0, 8, 0, 48)
+	LeftSidebar.BackgroundColor3 = Color3.fromRGB(18, 16, 26)
+	LeftSidebar.BackgroundTransparency = 0.25
+	LeftSidebar.BorderSizePixel = 0
+	LeftSidebar.ScrollBarThickness = 2
+	LeftSidebar.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	LeftSidebar.CanvasSize = UDim2.new(0, 0, 0, 0)
+	LeftSidebar.ZIndex = 14
+	LeftSidebar.Parent = MainWindow
+	ApplyCorner(LeftSidebar, 10)
+	ApplyStroke(LeftSidebar, Color3.fromRGB(190, 30, 56), 1.1)
+
+	local SidebarLayout = Instance.new("UIListLayout")
+	SidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	SidebarLayout.Padding = UDim.new(0, 5)
+	SidebarLayout.Parent = LeftSidebar
+
+	local SidebarPad = Instance.new("UIPadding")
+	SidebarPad.PaddingTop = UDim.new(0, 6)
+	SidebarPad.PaddingBottom = UDim.new(0, 6)
+	SidebarPad.PaddingLeft = UDim.new(0, 6)
+	SidebarPad.PaddingRight = UDim.new(0, 6)
+	SidebarPad.Parent = LeftSidebar
+
+	local ContentArea = Instance.new("Frame")
+	ContentArea.Name = "Op3ContentArea"
+	ContentArea.Size = UDim2.new(1, -168, 1, -52)
+	ContentArea.Position = UDim2.new(0, 162, 0, 48)
+	ContentArea.BackgroundColor3 = Color3.fromRGB(17, 15, 25)
+	ContentArea.BackgroundTransparency = 0.30
+	ContentArea.BorderSizePixel = 0
+	ContentArea.ClipsDescendants = true
+	ContentArea.ZIndex = 14
+	ContentArea.Parent = MainWindow
+	ApplyCorner(ContentArea, 10)
+	ApplyStroke(ContentArea, Color3.fromRGB(190, 30, 56), 1.1)
+
+	local SECTION_NAMES = {
+		"تايم بومب", "بلوكس فروت", "فلاقات جوده", "خطوط", "شادر",
+		"السكنات", "عرض الشاشة", "الدعم الفني", "شرح", "الاعدادات",
+	}
+
+	local SectionFrames, SectionButtons = {}, {}
+	for idx, secName in ipairs(SECTION_NAMES) do
+		local sBtn = Instance.new("TextButton")
+		sBtn.LayoutOrder = idx
+		sBtn.Size = UDim2.new(1, 0, 0, 34)
+		sBtn.BackgroundColor3 = (idx == 1) and Color3.fromRGB(180, 22, 48) or Color3.fromRGB(28, 25, 40)
+		sBtn.BackgroundTransparency = 0.1
+		sBtn.Text = secName
+		sBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		sBtn.Font = Enum.Font.GothamBold
+		sBtn.TextSize = 12
+		sBtn.ZIndex = 15
+		sBtn.Parent = LeftSidebar
+		ApplyCorner(sBtn, 8)
+		SectionButtons[secName] = sBtn
+
+		local secPage = Instance.new("ScrollingFrame")
+		secPage.Name = "Section_" .. secName
+		secPage.Size = UDim2.new(1, -12, 1, -12)
+		secPage.Position = UDim2.new(0, 6, 0, 6)
+		secPage.BackgroundTransparency = 1
+		secPage.ScrollBarThickness = 3
+		secPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		secPage.CanvasSize = UDim2.new(0, 0, 0, 0)
+		secPage.Visible = (idx == 1)
+		secPage.ZIndex = 15
+		secPage.Parent = ContentArea
+		SectionFrames[secName] = secPage
+
+		local pageLayout = Instance.new("UIListLayout")
+		pageLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		pageLayout.Padding = UDim.new(0, 7)
+		pageLayout.Parent = secPage
+
+		sBtn.MouseButton1Click:Connect(function()
+			for k, pageObj in pairs(SectionFrames) do
+				pageObj.Visible = (k == secName)
+				SectionButtons[k].BackgroundColor3 = (k == secName) and Color3.fromRGB(180, 22, 48) or Color3.fromRGB(28, 25, 40)
+			end
+		end)
+	end
+
+	local function MakeButton(parent, text, height, bgColor, callback, order)
+		local b = Instance.new("TextButton")
+		b.LayoutOrder = order or 1
+		b.Size = UDim2.new(1, 0, 0, height or 38)
+		b.BackgroundColor3 = bgColor or Color3.fromRGB(28, 25, 40)
+		b.BackgroundTransparency = 0.1
+		b.Text = text
+		b.TextColor3 = Color3.fromRGB(255, 255, 255)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 12
+		b.TextWrapped = true
+		b.ZIndex = 16
+		b.Parent = parent
+		ApplyCorner(b, 8)
+		ApplyStroke(b, Color3.fromRGB(195, 30, 56), 1.1)
+		b.MouseButton1Click:Connect(function() pcall(callback, b) end)
+		return b
+	end
+
+	local function MakeToggle(parent, title, order, callback)
+		local state = false
+		return MakeButton(parent, title .. "  [ OFF ]", 40, Color3.fromRGB(28, 25, 40), function(self)
+			state = not state
+			self.Text = title .. (state and "  [ ON ]" or "  [ OFF ]")
+			self.BackgroundColor3 = state and Color3.fromRGB(155, 20, 44) or Color3.fromRGB(28, 25, 40)
+			callback(state, self)
+		end, order)
+	end
+
+	local function MakeInfoBox(parent, text, height, order)
+		local lbl = Instance.new("TextLabel")
+		lbl.LayoutOrder = order or 1
+		lbl.Size = UDim2.new(1, 0, 0, height or 36)
+		lbl.BackgroundColor3 = Color3.fromRGB(22, 19, 33)
+		lbl.BackgroundTransparency = 0.15
+		lbl.Text = text
+		lbl.TextColor3 = Color3.fromRGB(240, 240, 250)
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextSize = 11
+		lbl.TextWrapped = true
+		lbl.ZIndex = 16
+		lbl.Parent = parent
+		ApplyCorner(lbl, 8)
+		return lbl
+	end
+
+	-- 3. قسم تايم بومب
+	local bombPage = SectionFrames["تايم بومب"]
+	local bombMode, bombHideTime, bombLoopOn, bombConn = "RAINBOW", false, false, nil
+	local bombInfo = MakeInfoBox(bombPage, "القنبلة: رينبو | الوقت: ظاهر", 28, 1)
+
+	local function ApplyMinecraftQualityWorld()
+		Lighting.GlobalShadows = false
+		Lighting.Brightness = 2.0
+		for _, obj in ipairs(Workspace:GetDescendants()) do
+			if obj:IsA("BasePart") then
+				local low = string.lower(obj.Name)
+				obj.CastShadow = false
+				obj.Reflectance = 0
+				if string.find(low, "grass", 1, true) or string.find(low, "leaf", 1, true) or string.find(low, "foliage", 1, true) then
+					obj.Material = Enum.Material.Grass
+					obj.Color = Color3.fromRGB(92, 168, 56)
+				elseif string.find(low, "dirt", 1, true) or string.find(low, "soil", 1, true) then
+					obj.Material = Enum.Material.Slate
+					obj.Color = Color3.fromRGB(134, 92, 58)
+				elseif string.find(low, "wood", 1, true) or string.find(low, "plank", 1, true) or string.find(low, "log", 1, true) then
+					obj.Material = Enum.Material.WoodPlanks
+					obj.Color = Color3.fromRGB(154, 110, 66)
+				else
+					obj.Material = Enum.Material.Slate
+				end
+				if obj:IsA("SpecialMesh") then obj.MeshType = Enum.MeshType.Brick end
+			elseif obj:IsA("Decal") or obj:IsA("Texture") then
+				obj.Transparency = 1
+			end
+		end
+		local terrain = Workspace:FindFirstChildOfClass("Terrain")
+		if terrain then
+			pcall(function()
+				terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(92, 168, 56))
+				terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(134, 92, 58))
+				terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(125, 125, 130))
+			end)
+		end
+	end
+
+	MakeButton(bombPage, "تطبيق جودة عالم ماين كرافت", 38, Color3.fromRGB(45, 30, 65), ApplyMinecraftQualityWorld, 2)
+
+	local RAINBOW_PALETTE = {
+		Color3.fromRGB(255, 220, 35), Color3.fromRGB(240, 35, 55), Color3.fromRGB(40, 145, 255),
+		Color3.fromRGB(165, 65, 255), Color3.fromRGB(55, 225, 105), Color3.fromRGB(255, 125, 35),
+		Color3.fromRGB(255, 85, 180),
+	}
+
+	local function GetBombColorValue(index, tickStep)
+		if bombMode == "RAINBOW" then return RAINBOW_PALETTE[((index + tickStep - 1) % #RAINBOW_PALETTE) + 1]
+		elseif bombMode == "WHITE" then return Color3.fromRGB(255, 255, 255)
+		elseif bombMode == "RED" then return Color3.fromRGB(235, 30, 45)
+		elseif bombMode == "BLUE" then return Color3.fromRGB(45, 135, 255) end
+		return Color3.fromRGB(255, 220, 35)
+	end
+
+	local function PaintBombPart(part, col)
+		if not part or not part:IsA("BasePart") then return end
+		part.Color = col
+		part.Material = Enum.Material.Neon
+		part.Reflectance = 0
+		if part:IsA("MeshPart") then part.TextureID = "" end
+		for _, ch in ipairs(part:GetChildren()) do
+			if ch:IsA("SpecialMesh") then ch.TextureId = ""
+			elseif ch:IsA("Decal") or ch:IsA("Texture") then ch.Transparency = 1 end
+		end
+	end
+
+	local function UpdateBombs()
+		local tickStep, counter = math.floor(os.clock() * 6), 0
+		local roots = {Workspace}
+		if LP.Character then table.insert(roots, LP.Character) end
+		local bp = LP:FindFirstChildOfClass("Backpack")
+		if bp then table.insert(roots, bp) end
+
+		for _, root in ipairs(roots) do
+			for _, obj in ipairs(root:GetDescendants()) do
+				local lower = string.lower(obj.Name)
+				local matched = string.find(lower, "bomb", 1, true) or string.find(lower, "tnt", 1, true) or string.find(lower, "c4", 1, true) or string.find(lower, "fuse", 1, true) or string.find(lower, "grenade", 1, true)
+				if not matched and lower == "handle" and obj.Parent and obj.Parent:IsA("Tool") then
+					local tLow = string.lower(obj.Parent.Name)
+					if string.find(tLow, "bomb", 1, true) or string.find(tLow, "tnt", 1, true) or string.find(tLow, "c4", 1, true) then matched = true end
+				end
+				if matched then
+					for _, d in ipairs(obj:IsA("BasePart") and {obj} or obj:GetDescendants()) do
+						if d:IsA("BasePart") then
+							counter += 1
+							PaintBombPart(d, GetBombColorValue(counter, tickStep))
+						elseif bombHideTime and (d:IsA("BillboardGui") or d:IsA("SurfaceGui")) then
+							d.Enabled = false
+						elseif bombHideTime and d:IsA("TextLabel") then
+							d.Visible = false; d.Text = ""
+						end
+					end
+				end
+			end
+		end
+	end
+
+	local function StartBombLoop()
+		bombLoopOn = true
+		UpdateBombs()
+		if not bombConn then
+			bombConn = RunService.Heartbeat:Connect(function() if bombLoopOn then pcall(UpdateBombs) end end)
+		end
+	end
+
+	MakeToggle(bombPage, "تشغيل تلوين القنبلة المستمر", 3, function(en)
+		bombLoopOn = en
+		if bombConn then bombConn:Disconnect(); bombConn = nil end
+		if en then StartBombLoop() end
+	end)
+
+	MakeButton(bombPage, "تبديل وضع الوقت (مع الوقت / بدون وقت)", 36, Color3.fromRGB(38, 28, 56), function(self)
+		bombHideTime = not bombHideTime
+		self.Text = bombHideTime and "الوقت: بدون وقت (إخفاء)" or "الوقت: مع الوقت (إظهار)"
+		bombInfo.Text = "القنبلة: " .. bombMode .. " | الوقت: " .. (bombHideTime and "مخفي" or "ظاهر")
+		if bombLoopOn then UpdateBombs() end
+	end, 4)
+
+	local BombColorsSubBox = Instance.new("Frame")
+	BombColorsSubBox.LayoutOrder = 5; BombColorsSubBox.Size = UDim2.new(1, 0, 0, 114); BombColorsSubBox.BackgroundColor3 = Color3.fromRGB(22, 19, 34)
+	BombColorsSubBox.BackgroundTransparency = 0.15; BombColorsSubBox.BorderSizePixel = 0; BombColorsSubBox.ZIndex = 16; BombColorsSubBox.Parent = bombPage
+	ApplyCorner(BombColorsSubBox, 9); ApplyStroke(BombColorsSubBox, Color3.fromRGB(195, 30, 56), 1.1)
+
+	local bombSubHeader = Instance.new("TextLabel")
+	bombSubHeader.Size = UDim2.new(1, -12, 0, 24); bombSubHeader.Position = UDim2.new(0, 6, 0, 4); bombSubHeader.BackgroundTransparency = 1
+	bombSubHeader.Text = "ألوان القنبلة"; bombSubHeader.TextColor3 = Color3.fromRGB(255, 255, 255); bombSubHeader.Font = Enum.Font.GothamBlack; bombSubHeader.TextSize = 12; bombSubHeader.ZIndex = 17; bombSubHeader.Parent = BombColorsSubBox
+
+	local bombSubGrid = Instance.new("Frame")
+	bombSubGrid.Size = UDim2.new(1, -12, 1, -32); bombSubGrid.Position = UDim2.new(0, 6, 0, 28); bombSubGrid.BackgroundTransparency = 1; bombSubGrid.ZIndex = 17; bombSubGrid.Parent = BombColorsSubBox
+
+	local bombGridLayout = Instance.new("UIGridLayout")
+	bombGridLayout.CellSize = UDim2.new(0.485, 0, 0, 31); bombGridLayout.CellPadding = UDim2.new(0.03, 0, 0, 6); bombGridLayout.SortOrder = Enum.SortOrder.LayoutOrder; bombGridLayout.Parent = bombSubGrid
+
+	for i, cItem in ipairs({
+		{mode = "RAINBOW", label = "رينبو", col = Color3.fromRGB(95, 32, 125)},
+		{mode = "WHITE",   label = "أبيض",  col = Color3.fromRGB(65, 65, 80)},
+		{mode = "RED",     label = "أحمر",  col = Color3.fromRGB(150, 25, 40)},
+		{mode = "BLUE",    label = "أزرق",  col = Color3.fromRGB(28, 75, 145)},
+	}) do
+		local cb = Instance.new("TextButton")
+		cb.LayoutOrder = i; cb.BackgroundColor3 = cItem.col; cb.Text = cItem.label; cb.TextColor3 = Color3.fromRGB(255, 255, 255)
+		cb.Font = Enum.Font.GothamBold; cb.TextSize = 11; cb.ZIndex = 18; cb.Parent = bombSubGrid; ApplyCorner(cb, 7)
+		cb.MouseButton1Click:Connect(function()
+			bombMode = cItem.mode
+			bombInfo.Text = "القنبلة: " .. cItem.label .. " | الوقت: " .. (bombHideTime and "مخفي" or "ظاهر")
+			StartBombLoop()
+		end)
+	end
+
+	-- 4. قسم بلوكس فروت
+	local bfPage = SectionFrames["بلوكس فروت"]
+	local aimbotOn, aimbotConn = false, nil
+	local useZBoostEnabled, zBoostDashUntil, zBoostDashDir, zBoostDashConn = true, 0, Vector3.new(0, 1, 0), nil
+	local lastPointerScreenPos, portalSeqBusy = nil, false
+	local selectedBfColor, bfRainbowActive, bfColorLoopConn = Color3.fromRGB(240, 35, 55), false, nil
+
+	UserInputService.TouchStarted:Connect(function
